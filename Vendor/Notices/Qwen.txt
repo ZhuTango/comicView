@@ -1,0 +1,6 @@
+Qwen3-TTS-12Hz-1.7B-CustomVoice and Qwen3-TTS-Tokenizer-12Hz — Qwen Team, Alibaba Cloud
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+https://github.com/QwenLM/Qwen3-TTS
+Apache License 2.0 (see FishSpeech-Apache.txt for license text).
+Modified for on-device inference: BF16 to blockwise 8-bit and 4-bit projections and embeddings,
+packed byte-pair ranks, projected RVQ tables and Core ML decoder.

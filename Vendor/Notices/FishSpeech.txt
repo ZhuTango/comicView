@@ -1,0 +1,11 @@
+Fish Speech 1.5 — Fish Audio
+https://huggingface.co/fishaudio/fish-speech-1.5/tree/275a984d33c33659e39eed41ff5bcd6e67517f4c
+Weights adapted to FP16 projections and embeddings, FSQ lookup and Core ML Firefly decoder.
+Model weights and adaptations: CC BY-NC-SA 4.0, noncommercial use only.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+Inference and tokenizer based on Fish Speech, Apache License 2.0 (see FishSpeech-Apache.txt)
+https://github.com/fishaudio/fish-speech/tree/58046eaa1a4cefb0c8cc3a3a667b34186ea02dde
+
+Build 16: local FP16 inference with precomputed KV prompts derived from ListenBook's
+Serena and Uncle_Fu reference clips and transcripts. The old INT8 weights and
+synthetic prompt caches are excluded. For personal, noncommercial use only.

@@ -1,0 +1,23 @@
+#!/bin/zsh
+set -eu
+root="$(xcrun simctl get_app_container "${1:-booted}" com.tango.comicview data)/Documents/MediaFixtures"
+mkdir -p "$root"
+cd "$root"
+python3 - <<'PY'
+import os, zipfile
+if os.environ.get("LARGE_BOOK") == "1":
+ with open("长篇样本.txt", "w", encoding="utf-8") as book:
+  for chapter in range(300):
+   book.write(f"第{chapter + 1}章 山海行踪\n")
+   for n in range(1, 201):
+    book.write(f"路标{chapter*200+n:05d}，沿着小径向山顶走去，迎面吹来的风里带着一点海水的咸味。远处的白帆慢慢消失在天边，林中的鸟鸣又渐渐清晰起来。\n")
+open("山海行记.txt","w").write("第一章 山谷\n"+"一条蜿蜒的小路穿过林间，通向远处的海岸。微风吹过松树，溪流渐渐清晰。\n"*30+"第二章 灯塔\n"+"入夜后，灯塔把柔和的光洒向海面。\n"*35)
+with zipfile.ZipFile("秋日来信.epub","w") as z:
+ z.writestr("META-INF/container.xml",'<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>')
+ z.writestr("OPS/book.opf",'<package><manifest><item id="a" href="1.xhtml"/><item id="b" href="2.xhtml"/></manifest><spine><itemref idref="b"/><itemref idref="a"/></spine></package>')
+ for i,h in enumerate(["第二章 归途","第一章 远山"],1):
+  z.writestr(f"OPS/{i}.xhtml",'<html><head><title>隐藏</title></head><body><h1>'+h+'</h1>'+'<p>沿着旧车站的台阶向上走，就能看见远处的群山。天空澄澈，偶尔飞过两只白鸟。</p>'*28+'</body></html>')
+PY
+printf 'A day by the sea\n\fA second page' | cupsfilter -i text/plain -m application/pdf > 云端.pdf 2>/dev/null
+ffmpeg -loglevel error -y -f lavfi -i 'sine=frequency=400:duration=24' -filter:a volume=0.05 轻音.m4a
+ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=12:duration=22' -c:v libx264 -pix_fmt yuv420p 光影.mp4

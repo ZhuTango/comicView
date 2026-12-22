@@ -1,0 +1,13 @@
+Kokoro v1.1 INT8 (Chinese and English)
+https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2
+SHA-256 259c9c8bc906d6078e4e0570421885dabb68b539c2f970fcbb890a58eeaf3e9c
+https://github.com/k2-fsa/sherpa-onnx/pull/1942
+See Kokoro/LICENSE for the model license.
+
+sherpa-onnx v2.0.4 (Apache-2.0, see Sherpa.txt)
+https://github.com/k2-fsa/sherpa-onnx/releases/download/xcframework/sherpa-onnx-v2.0.4-ios-static.xcframework.zip
+SHA-256 4a4e58ea56acfb240003cb2fcf15c88117b3afbc75e779ab7fa12c7a005c8979
+
+ONNX Runtime v1.28.2 (MIT, see ONNXRuntime.txt)
+https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-ios-static-xcframework-1.28.2.xcframework.zip
+SHA-256 2c2299acbb461d26d4bac4bc85985d40e7c7177ed6072703ae0846d88b0b4599

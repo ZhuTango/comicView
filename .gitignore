@@ -1,0 +1,26 @@
+# macOS and local editor state
+.DS_Store
+.codegraph/
+.cursor/
+__pycache__/
+*.pyc
+
+# Xcode user settings, signing material and build products
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+build/
+*.xcarchive
+*.xcresult
+*.mobileprovision
+*.p12
+*.ipa
+/outputs/
+
+# Local frameworks, model weights and generated voice data
+/Vendor/*
+!/Vendor/Notices/
+/ComicView/*.mlpackage/
+/scripts/fish/*.bin
+/scripts/fish/*.prompt

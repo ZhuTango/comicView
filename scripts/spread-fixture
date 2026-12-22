@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Seed ReaderTests.testPortraitSpread in a simulator with ComicView installed."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from PIL import Image
+
+volume = "4D476E52-F149-4CB1-A140-B19505920C46"
+device = sys.argv[1] if len(sys.argv) > 1 else "booted"
+root = subprocess.check_output(
+    ["xcrun", "simctl", "get_app_container", device, "com.tango.comicview", "data"],
+    text=True,
+).strip()
+folder = Path(root) / "Library/Application Support/Volumes" / volume
+folder.mkdir(exist_ok=True, parents=True)
+pages = []
+for i, (width, height) in enumerate([(1401, 1000), (700, 1000)]):
+    image = Image.new("RGB", (width, height), "red" if i == 0 else "green")
+    if i == 0:
+        image.paste("blue", (width // 2, 0, width, height))
+    image.save(folder / f"{i}.png")
+    pages.append({"file": f"{i}.png", "ratio": width / height})
+(folder / "book.json").write_text(json.dumps(dict(id=volume, title="SplitFixture", pages=pages)))

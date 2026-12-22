@@ -1,0 +1,3 @@
+MobileVLCKit 3.7.5, VideoLAN. LGPL 2.1. https://code.videolan.org/videolan/VLCKit
+https://download.videolan.org/pub/cocoapods/prod/MobileVLCKit-3.7.5-a213fd11-6de05adc.tar.xz
+SHA256 a76f7a6cfcde4209b56f943e6e18400659d8a7a93ff482f8b1d059468d11e6be

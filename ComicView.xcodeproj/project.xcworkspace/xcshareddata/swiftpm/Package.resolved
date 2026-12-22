@@ -1,0 +1,14 @@
+{
+  "originHash" : "347b389967e989e05788ad97e914bdf370872766d753f7f2a65d584516c5712f",
+  "pins" : [
+    {
+      "identity" : "unrarkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/abbeycode/UnrarKit.git",
+      "state" : {
+        "revision" : "20b280e062395b559097e734d3af3500e5b78da9"
+      }
+    }
+  ],
+  "version" : 3
+}

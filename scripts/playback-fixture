@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Serve the simulator's synthetic MP4 with the headers required by the movie provider."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+container = subprocess.check_output(
+    ["xcrun","simctl","get_app_container","booted","com.tango.comicview","data"],text=True
+).strip()
+sample = Path(container) / "Documents/MediaFixtures/光影.mp4"
+if "--hev1" in sys.argv:
+    with tempfile.TemporaryDirectory() as folder:
+        movie = Path(folder) / "sample.mp4"
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-i", str(sample), "-f", "lavfi",
+            "-i", "anullsrc=r=44100:cl=stereo", "-shortest", "-c:a", "aac",
+            "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error",
+            "-tag:v", "hev1", "-movflags", "+faststart", str(movie)
+        ], check=True)
+        data = movie.read_bytes()
+        assert b"hev1" in data and b"hvcC" in data
+else:
+    data = sample.read_bytes()
+
+mkv = subprocess.check_output([
+    "ffmpeg","-loglevel","error","-i",str(sample),"-f","lavfi","-i","anullsrc=r=44100:cl=stereo",
+    "-shortest","-c:v","copy","-c:a","aac","-f","matroska","pipe:1"
+])
+mp4 = data
+
+class Fixture(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/health":
+            self.send_response(204)
+            if "--reject-cache" in sys.argv:
+                self.send_header("X-Fixture-Reject-Cache", "1")
+            self.end_headers()
+            return
+        data = mkv if self.path == "/movie.mkv" else mp4
+        if (self.path not in ("/video.i4k","/movie.mkv") or self.headers.get("User-Agent") != "okhttp/4.12.0"
+                or self.headers.get("Referer") != "https://example.org/film"):
+            self.send_error(403)
+            return
+        try:
+            start, end = self.headers.get("Range","").removeprefix("bytes=").split("-")
+            a,b = int(start),min(int(end or len(data)-1),len(data)-1)
+            if not 0 <= a <= b: raise ValueError()
+        except ValueError:
+            self.send_error(416)
+            return
+        self.log_message("Range %s", self.headers["Range"])
+        if "--reject-cache" in sys.argv and self.headers["Range"] == "bytes=0-1048703":
+            self.send_error(503)
+            return
+        self.send_response(206)
+        self.send_header("Content-Type","application/octet-stream")
+        self.send_header("Content-Range",f"bytes {a}-{b}/{len(data)}")
+        self.send_header("Accept-Ranges","bytes")
+        self.send_header("Content-Length",str(b-a+1))
+        self.end_headers()
+        self.wfile.write(data[a:b+1])
+
+ThreadingHTTPServer(("127.0.0.1",38178),Fixture).serve_forever()

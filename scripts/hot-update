@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Watch ComicView sources and deploy in place to a paired iPad."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE_ID = "com.tango.comicview"
+DERIVED_DATA = Path.home() / "Library/Developer/Xcode/DerivedData/ComicView-HotUpdate"
+WATCH_INTERVAL = 0.35
+DEVICE_RETRY = 8
+PROJECT = ROOT / "ComicView.xcodeproj"
+
+
+def message(text):
+    print(text, flush=True)
+
+
+def snapshot():
+    files = [ROOT / "project.yml"]
+    files.extend((ROOT / "ComicView").rglob("*"))
+    entries = {}
+    for file in files:
+        relative = file.relative_to(ROOT)
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        if file != ROOT / "project.yml" and not (
+            file.suffix == ".swift" or file.suffix == ".h" or any(
+                part.endswith(".xcassets") for part in relative.parts
+            )
+        ):
+            continue
+        try:
+            if file.is_file():
+                info = file.stat()
+                entries[relative] = (info.st_mtime_ns, info.st_size)
+        except FileNotFoundError:
+            pass  # The editor may be replacing this file atomically.
+    return entries
+
+
+def device_id(requested):
+    if requested:
+        return requested
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "devices.json"
+        result = subprocess.run(
+            ["xcrun", "devicectl", "list", "devices", "--timeout", "10", "--json-output", str(output)],
+            capture_output=True, text=True,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or "无法列出设备")
+        devices = json.loads(output.read_text())["result"]["devices"]
+    ipads = []
+    for device in devices:
+        hardware = device["hardwareProperties"]
+        connection = device["connectionProperties"]
+        if (
+            hardware.get("reality") == "physical"
+            and hardware.get("deviceType") == "iPad"
+            and connection.get("pairingState") == "paired"
+        ):
+            ipads.append((hardware["udid"], device["deviceProperties"].get("name", "iPad")))
+    if len(ipads) != 1:
+        if ipads:
+            raise RuntimeError("有多台配对 iPad，请用 --device 指定：" + "、".join(
+                f"{name} ({udid})" for udid, name in ipads
+            ))
+        raise RuntimeError("未找到已配对的 iPad，请连接并信任这台 Mac")
+    return ipads[0][0]
+
+
+def build(derived_data):
+    derived_data.mkdir(parents=True, exist_ok=True)
+    log = derived_data / "hot-update.log"
+    with log.open("w") as stream:
+        for command in [
+            ["xcodegen", "generate"],
+            ["xcodebuild", "-project", str(PROJECT), "-scheme", "ComicView",
+             "-configuration", "Release", "-destination", "generic/platform=iOS",
+             "-derivedDataPath", str(derived_data), "-onlyUsePackageVersionsFromResolvedFile",
+             "-allowProvisioningUpdates", "build"],
+        ]:
+            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            if result.returncode:
+                break
+    if result.returncode:
+        message("\n".join(log.read_text(errors="replace").splitlines()[-22:]))
+        message(f"编译失败，完整日志在 {log}")
+        return None
+    return derived_data / "Build/Products/Release-iphoneos/ComicView.app"
+
+
+def deploy(command):
+    result = subprocess.run(["xcrun", "devicectl", "device", *command], capture_output=True, text=True)
+    return result.returncode == 0, (result.stderr or result.stdout).strip()
+
+
+def watch(device, derived_data, once):
+    message(f"更新目标 {device}")
+    message("正在执行一次更新。" if once else "监听 ComicView 源码和 project.yml。按 Ctrl+C 停止。")
+    observed = snapshot()
+    changed_at = time.monotonic() - 1
+    built = None
+    app = None
+    launch_pending = False
+    retry_at = 0
+    last_error = None
+    while True:
+        current = snapshot()
+        now = time.monotonic()
+        if current != observed:
+            observed = current
+            changed_at = now
+        if built != observed:
+            if now - changed_at >= 0.65:
+                built = observed
+                message("正在编译「漫卷」…")
+                app = build(derived_data)
+                launch_pending = False
+                retry_at = 0
+                last_error = None
+                if not app and once:
+                    return 1
+                continue
+        elif (app or launch_pending) and now >= retry_at:
+            if app:
+                ok, detail = deploy(["install", "app", "--timeout", "30", "--device", device, str(app)])
+                if ok:
+                    message("已覆盖安装「漫卷」。")
+                    app = None
+                    launch_pending = True
+            else:
+                ok, detail = deploy(["process", "launch", "--timeout", "25", "--device", device,
+                                     "--terminate-existing", BUNDLE_ID])
+                if ok:
+                    message("「漫卷」已重新打开。")
+                    launch_pending = False
+                    if once:
+                        return 0
+            if ok:
+                last_error = None
+            else:
+                phase = "重新打开" if launch_pending else "安装"
+                if phase != last_error:
+                    message(f"{phase}暂未完成。{detail}")
+                    if not once:
+                        message("保持连接，解锁后会自动重试。")
+                    last_error = phase
+                if once:
+                    return 1
+                retry_at = time.monotonic() + DEVICE_RETRY
+            continue
+        time.sleep(WATCH_INTERVAL)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", help="目标 iPad 的 UDID。只有一台已配对 iPad 时自动选择。")
+    parser.add_argument("--once", action="store_true", help="执行一次编译、安装和重开。")
+    parser.add_argument("--derived-data", type=Path, default=DERIVED_DATA, help="Xcode 编译缓存目录。")
+    args = parser.parse_args()
+    for executable in ("xcrun", "xcodebuild", "xcodegen"):
+        if not shutil.which(executable):
+            parser.error(f"找不到 {executable}")
+    try:
+        return watch(device_id(args.device), args.derived_data.expanduser().resolve(), args.once)
+    except RuntimeError as error:
+        message(str(error))
+        return 1
+    except KeyboardInterrupt:
+        message("\n已停止开发更新。")
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

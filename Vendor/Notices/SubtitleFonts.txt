@@ -1,0 +1,6 @@
+Noto Sans CJK SC Regular, from https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/SimplifiedChinese
+© 2014-2021 Adobe (http://www.adobe.com/).
+NotoSansCJKsc-Regular.otf is the original file. ComicViewCJK.otf is derived from
+the same font with name-table changes for the private libass fallback, see
+scripts/subtitle-font.py. Both are distributed under the SIL Open Font License
+1.1, see NotoSansCJK-OFL.txt.
